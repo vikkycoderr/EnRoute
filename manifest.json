@@ -1,0 +1,58 @@
+{
+  "module": "enroute-waypoint",
+  "version": "0.1.0",
+  "does": "Finds independent businesses along a walking route, with real detours and inspection grades, and adds a stop only after the user confirms",
+  "for": "A pedestrian in NYC (or a local city) who wants worthwhile stops on the way",
+  "works_alone": "Backend and agent run with mock tools; live data needs AWS and Google keys",
+  "sponsors": {
+    "deepagents": "the agent behind Ask, See and Discover: plans, picks tools, keeps trip context",
+    "aws": "Bedrock runs every model call (text and photo)",
+    "e2b": "sandbox for verify_report and intake, per the approved spec"
+  },
+  "sources": [
+    {
+      "id": "dohmh-inspections",
+      "name": "DOHMH Restaurant Inspection Results",
+      "url": "https://data.cityofnewyork.us/d/43nn-pn8j",
+      "access": "official public API, no key",
+      "terms_checked_on": "not checked",
+      "changes": "updated daily"
+    }
+  ],
+  "exposes": [
+    {
+      "function": "POST /chat",
+      "input": {
+        "message": "string",
+        "trip_id": "string?"
+      },
+      "output": [
+        "trip_id",
+        "reply",
+        "candidates",
+        "pending"
+      ]
+    },
+    {
+      "function": "POST /trips/{trip_id}/confirm",
+      "input": {
+        "proposal_id": "string",
+        "accept": "bool"
+      },
+      "output": [
+        "route"
+      ]
+    }
+  ],
+  "calls": [
+    {
+      "module": "external: AWS Bedrock",
+      "function": "Converse",
+      "if_missing": "/chat answers 503; everything else works"
+    }
+  ],
+  "safety": {
+    "personal_data": "location and photos used per request, not stored",
+    "acts_without_approval": false
+  }
+}
