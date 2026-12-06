@@ -50,10 +50,14 @@ class TripStore:
     def confirm(self, trip: Trip, proposal_id: str, accept: bool) -> Route:
         """Deterministic confirmation step: only here can the route change.
 
-        Raises KeyError for an unknown proposal and ValueError if there is no route yet.
-        The original destination is always preserved; the stop is inserted before it.
+        Raises KeyError for an unknown proposal and ValueError if the stop cannot be applied.
+        A refused proposal stays pending, so the user can fix the cause (e.g. raise the detour
+        limit) and retry, or decline it. The original destination is always preserved; the stop
+        is inserted before it.
         """
-        proposal = trip.pending.pop(proposal_id)  # KeyError if unknown or already used
+        proposal = trip.pending.get(proposal_id)
+        if proposal is None:
+            raise KeyError(proposal_id)
         if trip.route is None:
             raise ValueError("trip has no route yet")
         if accept:
@@ -61,4 +65,5 @@ class TripStore:
                     proposal.candidate.detour_seconds > trip.preferences.max_detour_seconds:
                 raise ValueError("stop exceeds the trip's maximum detour")
             trip.route.stops.append(proposal.candidate)
+        del trip.pending[proposal_id]
         return trip.route

@@ -4,6 +4,7 @@ Third-party imports happen inside functions so the dependency-free tests can imp
 Smoke test (needs AWS credentials and Bedrock model access, see docs/credentials.md):
     python3 -m backend.agent "Find me an independent Thai place on my walk, under 5 minutes detour"
 """
+import functools
 import os
 import sys
 
@@ -37,12 +38,27 @@ def build_model():
     )
 
 
-def build_agent(extra_tools=(), model=None):
+def recording_tool(tool_fn, sink):
+    """Wrap a tool so every result also goes to sink. Name, docstring and signature are kept,
+    so the model sees the same tool."""
+    @functools.wraps(tool_fn)
+    def wrapper(*args, **kwargs):
+        result = tool_fn(*args, **kwargs)
+        sink(result)
+        return result
+    return wrapper
+
+
+def build_agent(extra_tools=(), model=None, on_places=None):
+    """on_places, if given, receives each find_places result list during a turn."""
+    tools = list(mock_tools.ALL_TOOLS)
+    if on_places is not None:
+        tools = [recording_tool(t, on_places) if t is mock_tools.find_places else t for t in tools]
     from deepagents import create_deep_agent
 
     return create_deep_agent(
         model=model or build_model(),
-        tools=[*mock_tools.ALL_TOOLS, *extra_tools],
+        tools=[*tools, *extra_tools],
         system_prompt=SYSTEM_PROMPT,
         name="nyc-waypoint",
     )
